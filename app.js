@@ -290,13 +290,13 @@ document.addEventListener("DOMContentLoaded", () => {
     let linkUrl = item.url;
     let linkLabel = "Access Direct Link";
     
-    if (!linkUrl || linkUrl.trim() === "") {
+    if (item.type === "Paper") {
+      linkUrl = `https://scholar.google.com/scholar?q=${encodeURIComponent(item.title)}`;
+      linkLabel = "Google Scholar";
+    } else if (!linkUrl || linkUrl.trim() === "") {
       if (item.type === "Video") {
         linkUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(item.author + " " + item.title)}`;
         linkLabel = "YouTube";
-      } else if (item.type === "Paper") {
-        linkUrl = `https://scholar.google.com/scholar?q=${encodeURIComponent(item.title)}`;
-        linkLabel = "Google Scholar";
       } else {
         linkUrl = `https://www.google.com/search?q=${encodeURIComponent(item.author + " " + item.title)}`;
         linkLabel = "Google Search";
