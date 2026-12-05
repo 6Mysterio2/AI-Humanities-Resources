@@ -6,9 +6,61 @@ document.addEventListener("DOMContentLoaded", () => {
   const flatData = window.READINGS_DATA || [];
   const coursesData = window.HKU_COURSES_DATA || {};
   
-  // State
-  let bookmarks = JSON.parse(localStorage.getItem("ai_bookmarks") || "[]");
-  let readItems = JSON.parse(localStorage.getItem("ai_read_items") || "[]");
+  // State & Persistent Storage Helpers
+  function normalizeIdList(arr) {
+    if (!Array.isArray(arr)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const v of arr) {
+      const n = Number(v);
+      if (Number.isFinite(n) && !seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    }
+    return out;
+  }
+
+  function loadIdList(key) {
+    try {
+      return normalizeIdList(JSON.parse(localStorage.getItem(key) || "[]"));
+    } catch {
+      return [];
+    }
+  }
+
+  function parseHashIds(paramName) {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash) return [];
+    const params = new URLSearchParams(hash);
+    const raw = params.get(paramName);
+    if (!raw) return [];
+    return normalizeIdList(raw.split(",").filter(Boolean));
+  }
+
+  function mergeUniqueIds(base, extra) {
+    return normalizeIdList([...base, ...extra]);
+  }
+
+  let bookmarks = mergeUniqueIds(loadIdList("ai_bookmarks"), parseHashIds("saved"));
+  let readItems = mergeUniqueIds(loadIdList("ai_read_items"), parseHashIds("done"));
+
+  function persistProgress() {
+    try {
+      localStorage.setItem("ai_bookmarks", JSON.stringify(bookmarks));
+      localStorage.setItem("ai_read_items", JSON.stringify(readItems));
+    } catch {
+      // Ignore storage quota / private mode errors; URL hash still preserves state
+    }
+    const params = new URLSearchParams();
+    if (bookmarks.length > 0) params.set("saved", bookmarks.join(","));
+    if (readItems.length > 0) params.set("done", readItems.join(","));
+    const nextHash = params.toString() ? `#${params.toString()}` : "";
+    if (window.location.hash !== nextHash) {
+      history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+    }
+  }
+
   let currentNav = "all";       // 'all', 'must-read', 'bookmarks', 'completed', 'domain', 'course'
   let selectedDomain = "all";
   let selectedCourseCode = "all";
@@ -36,6 +88,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnCompleted = document.getElementById("btn-completed");
   const btnBookmarks = document.getElementById("btn-bookmarks");
   const btnExport = document.getElementById("btn-export");
+  const btnBackupProgress = document.getElementById("btn-backup-progress");
+  const btnRestoreProgress = document.getElementById("btn-restore-progress");
+  const importProgressInput = document.getElementById("import-progress-input");
   const resetFiltersBtn = document.getElementById("reset-filters-btn");
   const courseBanner = document.getElementById("course-header-banner");
   const bannerCode = document.getElementById("banner-code");
@@ -80,14 +135,26 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // 2. Domain Sidebar Menu
+    // 2. HKU AI Themes Sidebar Menu (official HKU Common Core order)
+    const themeOrder = [
+      "AI and Society",
+      "AI Foundations: Technical and Theoretical Underpinnings",
+      "AI in Everyday Life",
+      "AI and Creativity",
+      "AI Ethics and Governance"
+    ];
     const domainCounts = {};
     flatData.forEach(item => {
       domainCounts[item.category] = (domainCounts[item.category] || 0) + 1;
     });
 
+    const orderedThemes = [
+      ...themeOrder.filter(t => domainCounts[t] > 0),
+      ...Object.keys(domainCounts).filter(t => !themeOrder.includes(t)).sort()
+    ];
+
     domainMenu.innerHTML = "";
-    Object.keys(domainCounts).sort().forEach(domain => {
+    orderedThemes.forEach(domain => {
       const li = document.createElement("li");
       li.className = "nav-item";
       li.dataset.domain = domain;
@@ -169,13 +236,15 @@ document.addEventListener("DOMContentLoaded", () => {
     statRead.textContent = readItems.length;
     completedCount.textContent = readItems.length;
     bookmarkCount.textContent = bookmarks.length;
+    btnCompleted.classList.toggle("active", currentNav === "completed");
+    btnBookmarks.classList.toggle("active", currentNav === "bookmarks");
 
     if (selectedCourseCode !== "all" && coursesData[selectedCourseCode]) {
       const c = coursesData[selectedCourseCode];
       courseBanner.style.display = "flex";
       bannerCode.textContent = c.code;
       bannerTitle.textContent = c.course_title;
-      bannerDomain.textContent = `Humanities Category: ${c.category}`;
+      bannerDomain.textContent = `HKU AI Theme: ${c.category}`;
       activeCategoryTag.style.display = "inline-block";
       activeCategoryTag.textContent = c.code;
     } else {
@@ -329,26 +398,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Global Actions
   window.toggleBookmark = function(id) {
-    if (bookmarks.includes(id)) {
-      bookmarks = bookmarks.filter(b => b !== id);
+    const numId = Number(id);
+    if (bookmarks.includes(numId)) {
+      bookmarks = bookmarks.filter(b => b !== numId);
       showToast("Removed from saved list");
     } else {
-      bookmarks.push(id);
+      bookmarks.push(numId);
       showToast("Saved to reading list");
     }
-    localStorage.setItem("ai_bookmarks", JSON.stringify(bookmarks));
+    persistProgress();
     render();
   };
 
   window.toggleRead = function(id) {
-    if (readItems.includes(id)) {
-      readItems = readItems.filter(r => r !== id);
+    const numId = Number(id);
+    if (readItems.includes(numId)) {
+      readItems = readItems.filter(r => r !== numId);
       showToast("Marked as incomplete");
     } else {
-      readItems.push(id);
+      readItems.push(numId);
       showToast("Marked as completed! 🎉");
     }
-    localStorage.setItem("ai_read_items", JSON.stringify(readItems));
+    persistProgress();
     render();
   };
 
@@ -457,10 +528,16 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
   });
 
-  // Completed Button
+  // Completed Button (toggles Completed view)
   btnCompleted.addEventListener("click", () => {
     document.querySelectorAll(".nav-item").forEach(p => p.classList.remove("active"));
-    currentNav = "completed";
+    if (currentNav === "completed") {
+      currentNav = "all";
+      document.querySelector('.nav-item[data-view="all"]')?.classList.add("active");
+    } else {
+      currentNav = "completed";
+    }
+    selectedDomain = "all";
     selectedCourseCode = "all";
     courseSelect.value = "all";
     currentSort = "schedule";
@@ -468,10 +545,16 @@ document.addEventListener("DOMContentLoaded", () => {
     render();
   });
 
-  // Bookmarks Button
+  // Bookmarks Button (toggles Saved Readings view)
   btnBookmarks.addEventListener("click", () => {
     document.querySelectorAll(".nav-item").forEach(p => p.classList.remove("active"));
-    currentNav = "bookmarks";
+    if (currentNav === "bookmarks") {
+      currentNav = "all";
+      document.querySelector('.nav-item[data-view="all"]')?.classList.add("active");
+    } else {
+      currentNav = "bookmarks";
+    }
+    selectedDomain = "all";
     selectedCourseCode = "all";
     courseSelect.value = "all";
     currentSort = "schedule";
@@ -530,6 +613,59 @@ document.addEventListener("DOMContentLoaded", () => {
     showToast("Downloaded Markdown Reading List!");
   });
 
+  btnBackupProgress.addEventListener("click", () => {
+    const payload = {
+      saved: bookmarks,
+      completed: readItems,
+      exportedAt: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "hku-ai-progress.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Saved progress backup (.json)!");
+  });
+
+  btnRestoreProgress.addEventListener("click", () => {
+    importProgressInput.click();
+  });
+
+  importProgressInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const validIds = new Set(flatData.map(item => Number(item.id)));
+        const nextSaved = normalizeIdList(parsed.saved || []).filter(id => validIds.has(id));
+        const nextDone = normalizeIdList(parsed.completed || []).filter(id => validIds.has(id));
+        bookmarks = mergeUniqueIds(bookmarks, nextSaved);
+        readItems = mergeUniqueIds(readItems, nextDone);
+        persistProgress();
+        render();
+        showToast(`Restored ${bookmarks.length} saved & ${readItems.length} completed!`);
+      } catch {
+        showToast("Invalid progress file");
+      } finally {
+        importProgressInput.value = "";
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "ai_bookmarks" || e.key === "ai_read_items") {
+      bookmarks = loadIdList("ai_bookmarks");
+      readItems = loadIdList("ai_read_items");
+      render();
+    }
+  });
+
+  persistProgress();
   initFilters();
   render();
 });

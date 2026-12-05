@@ -140,6 +140,13 @@ html, body {
   background: #e2e8f0;
 }
 
+.action-btn.active {
+  background: #eff6ff;
+  color: var(--academic-blue);
+  border-color: var(--academic-blue);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
 .pill-badge {
   background: var(--academic-blue);
   color: #fff;

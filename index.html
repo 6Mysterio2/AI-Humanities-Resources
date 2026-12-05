@@ -41,10 +41,20 @@
           <span id="bookmark-count" class="pill-badge">0</span>
         </button>
         <!-- Export Button -->
-        <button id="btn-export" class="action-btn secondary" title="Export Reading List">
+        <button id="btn-export" class="action-btn secondary" title="Export Visible Reading List (.md)">
           <i class="fa-solid fa-file-export"></i>
           <span>Export List (.md)</span>
         </button>
+        <!-- Backup / Restore Progress -->
+        <button id="btn-backup-progress" class="action-btn secondary" title="Download Saved & Completed Progress (.json)">
+          <i class="fa-solid fa-download"></i>
+          <span>Save Progress</span>
+        </button>
+        <button id="btn-restore-progress" class="action-btn secondary" title="Restore Saved & Completed Progress (.json)">
+          <i class="fa-solid fa-upload"></i>
+          <span>Load Progress</span>
+        </button>
+        <input type="file" id="import-progress-input" accept="application/json,.json" style="display: none;" />
       </div>
     </div>
   </header>
@@ -59,7 +69,7 @@
         <h3><i class="fa-solid fa-compass"></i> Main Views</h3>
         <ul class="nav-list" id="main-nav-menu">
           <li class="nav-item active" data-view="all">
-            <span><i class="fa-solid fa-layer-group"></i> All 319 Resources</span>
+            <span><i class="fa-solid fa-layer-group"></i> All 315 Resources</span>
           </li>
           <li class="nav-item" data-view="must-read">
             <span><i class="fa-solid fa-star text-amber"></i> Must-Read Classics</span>
@@ -78,9 +88,9 @@
         </div>
       </div>
 
-      <!-- Humanities Domains Filter -->
+      <!-- HKU AI Themes Filter -->
       <div class="sidebar-section">
-        <h3><i class="fa-solid fa-folder-tree"></i> Humanities Domains</h3>
+        <h3><i class="fa-solid fa-folder-tree"></i> HKU AI Themes</h3>
         <ul class="nav-list" id="domain-menu">
           <!-- Dynamically populated by JS -->
         </ul>
@@ -88,7 +98,7 @@
 
       <div class="sidebar-stats">
         <div class="stat-card">
-          <span class="stat-num" id="stat-total">319</span>
+          <span class="stat-num" id="stat-total">315</span>
           <span class="stat-label">Total Resources</span>
         </div>
         <div class="stat-card">
@@ -127,7 +137,7 @@
         <!-- Status & Sort Controls -->
         <div class="status-strip">
           <div class="results-info">
-            Showing <strong id="visible-count">0</strong> of <strong id="total-count">319</strong> items
+            Showing <strong id="visible-count">0</strong> of <strong id="total-count">315</strong> items
             <span id="active-category-tag" class="tag-label" style="display: none;"></span>
           </div>
           <div class="sort-box">
@@ -174,8 +184,8 @@
   <div id="toast" class="toast"></div>
 
   <!-- Data Script -->
-  <script src="data.js?v=45&t=1786736500"></script>
+  <script src="data.js?v=46&t=1786736500"></script>
   <!-- App Logic -->
-  <script src="app.js?v=45&t=1786736500"></script>
+  <script src="app.js?v=46&t=1786736500"></script>
 </body>
 </html>
